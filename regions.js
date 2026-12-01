@@ -4,10 +4,11 @@ export const REGIONS = {
         desc: "Пустынные руины. Баланс фиалов, капканов и чудовищ.",
         pool: ["empty_waste", "empty_waste", "statue", "statue", "kara_riosa", "scorpenid", "taraxacum_event"]
     },
-    gems: {
-        name: "💎 Царство Самоцветов",
-        desc: "Богатые хрустальные жилы (+10 фиалов), но мало лечения.",
-        pool: ["empty_waste", "empty_waste", "crystal_mine", "crystal_mine", "scorpenid", "taraxacum_event"]
+    sancelia: {
+        name: "💎 Санцелия (Гранос)",
+        desc: "Двухфазное измерение: хрустальные дороги сменяются цветущим Граносом после прохождения круга.",
+        pool: ["crystal_road", "crystal_road", "glass_chime", "crystal_mine", "scorpenid"],
+        altPool: ["flower_field", "flower_field", "plant_embrace_heal", "plant_embrace_trap", "plant_embrace_thorns"]
     },
     blood_college: {
         name: "🩸 Кровавая Коллегия",
@@ -16,7 +17,7 @@ export const REGIONS = {
     },
     agna: {
         name: "🎭 Агна",
-        desc: "Королевство ядов: повышенный шанс капканов и богатых тайников.",
-        pool: ["empty_waste", "statue", "crystal_mine", "scorpenid", "scorpenid", "taraxacum_event"]
+        desc: "Королевство ядов и теней. В конце круга порождает Неугасаемую тьму.",
+        pool: ["secret_paths", "secret_paths", "statue", "scorpenid", "taraxacum_event"]
     }
 };
