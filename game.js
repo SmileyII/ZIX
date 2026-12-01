@@ -109,6 +109,7 @@ function renderLobbySelectors() {
     });
 }
 renderLobbySelectors();
+
 document.getElementById("btn-copy-code").onclick = () => {
     if (!currentRoomId) return;
     navigator.clipboard.writeText(currentRoomId).then(() => {
@@ -132,11 +133,12 @@ document.getElementById("btn-create").onclick = async () => {
             turnStart: Date.now(),
             status: "waiting",
             activeRegion: selectedRegion,
+            granosActive: false,
             shopStock: generateShopStock(),
             winner: null,
             boardMemory: {},
             logs: ["🌀 " + profile.name + " (" + h.name + ") открыл разлом. Предпочтение: " + REGIONS[selectedRegion].name + "."],
-            p1: { userName: profile.name, hero: selectedHero, icon: h.icon, name: h.name, regionChoice: selectedRegion, pos: 1, soul: h.soul, fials: h.fials, inv: [...h.inv], skip: false },
+            p1: { userName: profile.name, hero: selectedHero, icon: h.icon, name: h.name, regionChoice: selectedRegion, pos: 1, soul: h.soul, fials: h.fials, inv: [...h.inv], skip: false, loopDone: false, otrazaTurns: 0 },
             p2: null
         };
 
@@ -172,7 +174,7 @@ document.getElementById("btn-join").onclick = async () => {
         activeRegion: chosenReg,
         turnStart: Date.now(),
         logs: updatedLogs,
-        p2: { userName: profile.name, hero: selectedHero, icon: h.icon, name: h.name, regionChoice: selectedRegion, pos: 60, soul: h.soul, fials: h.fials, inv: [...h.inv], skip: false }
+        p2: { userName: profile.name, hero: selectedHero, icon: h.icon, name: h.name, regionChoice: selectedRegion, pos: 60, soul: h.soul, fials: h.fials, inv: [...h.inv], skip: false, loopDone: false, otrazaTurns: 0 }
     });
 
     enterRoom(roomCode, "p2");
@@ -246,12 +248,13 @@ document.getElementById("btn-rematch").onclick = async () => {
         turnStart: Date.now(),
         status: "playing",
         activeRegion: chosenReg,
+        granosActive: false,
         shopStock: generateShopStock(),
         winner: null,
         boardMemory: {},
         logs: ["🔄 РЕВАНШ! Рулетка 50/50 выбрала: " + REGIONS[chosenReg].name + "! Прилавок торговца обновлен."],
-        p1: { userName: gameState.p1.userName, hero: gameState.p1.hero, icon: h1.icon, name: h1.name, regionChoice: gameState.p1.regionChoice, pos: 1, soul: h1.soul, fials: h1.fials, inv: [...h1.inv], skip: false },
-        p2: { userName: gameState.p2.userName, hero: gameState.p2.hero, icon: h2.icon, name: h2.name, regionChoice: gameState.p2.regionChoice, pos: 60, soul: h2.soul, fials: h2.fials, inv: [...h2.inv], skip: false }
+        p1: { userName: gameState.p1.userName, hero: gameState.p1.hero, icon: h1.icon, name: h1.name, regionChoice: gameState.p1.regionChoice, pos: 1, soul: h1.soul, fials: h1.fials, inv: [...h1.inv], skip: false, loopDone: false, otrazaTurns: 0 },
+        p2: { userName: gameState.p2.userName, hero: gameState.p2.hero, icon: h2.icon, name: h2.name, regionChoice: gameState.p2.regionChoice, pos: 60, soul: h2.soul, fials: h2.fials, inv: [...h2.inv], skip: false, loopDone: false, otrazaTurns: 0 }
     };
 
     await set(ref(db, "rooms/" + currentRoomId), rematchData);
@@ -260,7 +263,8 @@ document.getElementById("btn-rematch").onclick = async () => {
 function renderGame() {
     const s = gameState;
     const activeReg = s.activeRegion || "shteld";
-    document.getElementById("active-region-label").innerText = "Королевство: " + REGIONS[activeReg].name;
+    const regTitle = (activeReg === "sancelia" && s.granosActive) ? "🌸 Гранос (Фаза 2 Санцелии)" : REGIONS[activeReg].name;
+    document.getElementById("active-region-label").innerText = "Королевство: " + regTitle;
 
     const turnEl = document.getElementById("turn-status");
     const rollBtn = document.getElementById("btn-roll");
@@ -326,15 +330,16 @@ function renderGame() {
     for (let i = 1; i <= s.size; i++) {
         const cell = document.createElement("div");
         cell.className = "cell";
-        if (mem[i]) cell.classList.add(mem[i]);
+        const evObj = mem[i] ? EVENTS[mem[i]] : null;
+        if (evObj && evObj.color) cell.classList.add(evObj.color);
 
         let icons = "";
         if (s.p1 && s.p1.pos === i) icons += (s.p1.icon || "👤");
         if (s.p2 && s.p2.pos === i) icons += (s.p2.icon || "😈");
-        if (!icons && mem[i]) {
-            if (mem[i] === "empty_waste") icons = "⚪";
-            else if (mem[i] === "statue" || mem[i] === "crystal_mine") icons = "🟡";
-            else if (mem[i] === "scorpenid") icons = "🟣";
+        if (!icons && evObj) {
+            if (evObj.color === "empty_waste") icons = "⚪";
+            else if (evObj.color === "statue") icons = "🟡";
+            else if (evObj.color === "scorpenid") icons = "🟣";
             else icons = "🟢";
         }
 
@@ -356,6 +361,7 @@ function renderGame() {
     invEl.innerHTML = "";
     if (me && me.inv) {
         me.inv.forEach((itemKey, idx) => {
+            if (!ITEMS[itemKey]) return;
             const chip = document.createElement("div");
             chip.className = "item-chip";
 
@@ -368,7 +374,6 @@ function renderGame() {
             const sellBtn = document.createElement("button");
             sellBtn.className = "item-sell-btn";
             sellBtn.innerText = "+" + ITEMS[itemKey].sell + "🏺";
-            sellBtn.title = "Продать торговцу";
             sellBtn.disabled = !isMyTurn;
             sellBtn.onclick = () => sellItem(idx, itemKey);
 
@@ -421,6 +426,7 @@ async function buyItem(stockIdx, itemKey) {
     s.shopStock.splice(stockIdx, 1);
     if (!me.inv) me.inv = [];
     me.inv.push(itemKey);
+    if (itemKey === "otraza") me.otrazaTurns = 3;
     s.logs.push("⚖️ " + me.name + " выкупает с прилавка: " + item.name + " за " + item.buy + " фиалов!");
     await set(ref(db, "rooms/" + currentRoomId), s);
 }
@@ -445,20 +451,30 @@ document.getElementById("btn-roll").onclick = async () => {
     const enemyRole = myRole === "p1" ? "p2" : "p1";
     const enemy = s[enemyRole];
     const dir = myRole === "p1" ? 1 : -1;
+    let logMsg = "";
+
+    // Таймер жизни цветка Отразы в мешке (исчезает через 3 хода)
+    if (me.inv && me.inv.includes("otraza")) {
+        me.otrazaTurns = (me.otrazaTurns || 3) - 1;
+        if (me.otrazaTurns <= 0) {
+            me.inv.splice(me.inv.indexOf("otraza"), 1);
+            logMsg += "🥀 Лепестки Отразы в мешке увяли и рассыпались. ";
+        }
+    }
 
     if (me.skip) {
         me.skip = false;
-        s.logs.push("⏳ " + me.name + " пропускает ход, выбираясь из пут!");
+        s.logs.push(logMsg + "⏳ " + me.name + " пропускает ход, выбираясь из пут!");
         s.turn = enemyRole;
         s.turnStart = Date.now();
         await set(ref(db, "rooms/" + currentRoomId), s);
         return;
     }
 
+    // Расчет дальности шага с учетом баффов и дебаффов
     let steps = 1;
-    if (me.hero === "crayd") {
-        steps = Math.random() < 0.5 ? 5 : 6;
-    } else if (me.hero === "rios") {
+    if (me.hero === "crayd") steps = Math.random() < 0.5 ? 5 : 6;
+    else if (me.hero === "rios") {
         steps = Math.floor(Math.random() * 3) + 1;
         if (Math.random() < 0.5) me.soul = Math.min(100, me.soul + 1);
     } else {
@@ -466,25 +482,58 @@ document.getElementById("btn-roll").onclick = async () => {
         steps = r <= 4 ? 1 : (r <= 8 ? 2 : 4);
     }
 
-    me.pos += steps * dir;
-    let logMsg = "🎲 " + me.name + " делает шаг на " + steps + " кл. ";
+    if (me.rageTurns && me.rageTurns > 0) {
+        steps += Math.floor(Math.random() * 3) + 1;
+        me.rageTurns -= 1;
+        logMsg += "🧪 Яд Спеси ускоряет шаг! ";
+    }
+    if (me.slowTurns && me.slowTurns > 0) {
+        steps = Math.max(1, steps - 3);
+        me.slowTurns -= 1;
+        logMsg += "🥀 Шипы замедляют движение! ";
+    }
+    if (me.scentDebuff) {
+        me.scentDebuff = false;
+        const movingTowards = (dir === 1 && me.pos < enemy.pos) || (dir === -1 && me.pos > enemy.pos);
+        steps = Math.max(1, steps + (movingTowards ? 1 : -1));
+    }
 
+    me.pos += steps * dir;
+    logMsg += "🎲 " + me.name + " делает шаг на " + steps + " кл. ";
+
+    // Проверка краев поля, сужения, Агны и перехода Санцелии в Гранос
+    let reachedEdge = false;
     if (me.pos > s.size) {
         me.pos = 1;
-        s.size = Math.max(15, s.size - 2);
-        s.shopStock = generateShopStock();
-        logMsg += "🔥 Край сгорел! Поле сжалось, торговец обновил товары. ";
-        if (me.hero === "crayd") { me.soul += 5; me.fials += 5; }
+        reachedEdge = true;
     } else if (me.pos < 1) {
         me.pos = s.size;
+        reachedEdge = true;
+    }
+
+    if (reachedEdge) {
         s.size = Math.max(15, s.size - 2);
         s.shopStock = generateShopStock();
-        logMsg += "🔥 Край сгорел! Поле сжалось, торговец обновил товары. ";
+        me.loopDone = true;
+        logMsg += "🔥 Край сгорел! Поле сжалось, прилавок обновлен. ";
         if (me.hero === "crayd") { me.soul += 5; me.fials += 5; }
+
+        if (s.activeRegion === "agna") {
+            const darkCell = Math.floor(Math.random() * s.size) + 1;
+            if (!s.boardMemory) s.boardMemory = {};
+            s.boardMemory[darkCell] = "unquenchable_dark";
+            logMsg += "🌑 В Агне сгустилась Неугасаемая тьма! ";
+        }
+        if (s.activeRegion === "sancelia" && !s.granosActive && s.p1.loopDone && s.p2 && s.p2.loopDone) {
+            s.granosActive = true;
+            s.boardMemory = {};
+            logMsg += "🌸 ОБА ИГРОКА ПРОШЛИ КРУГ! Санцелия расцветает и превращается в Гранос! ";
+        }
     }
 
     if (enemy.pos > s.size) enemy.pos = s.size;
 
+    // Проверка столкновения лоб в лоб
     if (me.pos === enemy.pos) {
         s.status = "finished";
         let winnerText = "";
@@ -504,11 +553,13 @@ document.getElementById("btn-roll").onclick = async () => {
         return;
     }
 
+    // Генерация или активация события клетки
     if (!s.boardMemory) s.boardMemory = {};
     let evKey = s.boardMemory[me.pos];
     if (!evKey) {
-        const regPool = REGIONS[s.activeRegion || "shteld"].pool;
-        evKey = regPool[Math.floor(Math.random() * regPool.length)];
+        const regObj = REGIONS[s.activeRegion || "shteld"];
+        const currentPool = (s.activeRegion === "sancelia" && s.granosActive) ? regObj.altPool : regObj.pool;
+        evKey = currentPool[Math.floor(Math.random() * currentPool.length)];
         s.boardMemory[me.pos] = evKey;
     } else {
         logMsg += "[Повторная метка] ";
@@ -517,31 +568,54 @@ document.getElementById("btn-roll").onclick = async () => {
     const ev = EVENTS[evKey];
     logMsg += ev.text;
     me.fials += ev.fials;
-    me.soul = Math.min(100, Math.max(0, me.soul + ev.soul));
+
+    // Учет снижения урона от монстров под Ядом Спеси
+    let soulDelta = ev.soul;
+    if (soulDelta < 0 && me.rageTurns && me.rageTurns > 0) {
+        soulDelta = Math.ceil(soulDelta / 2);
+    }
+    me.soul = Math.min(100, Math.max(0, me.soul + soulDelta));
+
+    if (ev.extraSteps) {
+        me.pos += ev.extraSteps * dir;
+        if (me.pos > s.size) me.pos = 1;
+        if (me.pos < 1) me.pos = s.size;
+    }
+    if (ev.slowTurns) me.slowTurns = ev.slowTurns;
+    if (ev.giveItem) {
+        if (!me.inv) me.inv = [];
+        me.inv.push(ev.giveItem);
+        if (ev.giveItem === "otraza") me.otrazaTurns = 3;
+    }
 
     if (me.soul <= 0) {
         s.status = "finished";
         s.winner = enemyRole;
-        logMsg += " 💀 Душа " + me.name + " угасла в песках! Победа достается " + enemy.name + "!";
+        logMsg += " 💀 Душа " + me.name + " угасла! Победа достается " + enemy.name + "!";
         s.logs.push(logMsg);
         await set(ref(db, "rooms/" + currentRoomId), s);
         return;
     }
 
+    // Проверка капканов и иммунитета Отразы от Звона Глэссов
     if (ev.skip) {
-        const aegisIdx = (me.inv || []).indexOf("aegis");
-        if (aegisIdx !== -1) {
-            me.inv.splice(aegisIdx, 1);
-            logMsg += " 🛡️ Щит Эгиды рассыпался, но спас от капкана!";
-        } else if (me.hero === "diessa") {
-            me.pos = Math.floor(Math.random() * s.size) + 1;
-            logMsg += " 🎵 Диесса разрушает оковы и телепортируется!";
-        } else if (me.hero === "lira") {
-            me.soul = Math.min(100, me.soul + 10);
-            me.skip = true;
-            logMsg += " 🩸 Магия крови исцеляет Лиру (+10 Души), но ход пропущен.";
+        if (evKey === "glass_chime" && me.inv && me.inv.includes("otraza")) {
+            logMsg += " 🌺 Цветок Отразы в мешке заглушает Звон Глэссов! Вы не теряете ход.";
         } else {
-            me.skip = true;
+            const aegisIdx = (me.inv || []).indexOf("aegis");
+            if (aegisIdx !== -1) {
+                me.inv.splice(aegisIdx, 1);
+                logMsg += " 🛡️ Щит Эгиды рассыпался, но спас от капкана!";
+            } else if (me.hero === "diessa") {
+                me.pos = Math.floor(Math.random() * s.size) + 1;
+                logMsg += " 🎵 Диесса разрушает оковы и телепортируется!";
+            } else if (me.hero === "lira") {
+                me.soul = Math.min(100, me.soul + 10);
+                me.skip = true;
+                logMsg += " 🩸 Магия крови исцеляет Лиру (+10 Души), но ход пропущен.";
+            } else {
+                me.skip = true;
+            }
         }
     }
 
