@@ -1,17 +1,30 @@
 export const ITEMS = {
-    boots: { name: "🥾 Сапоги (+4 шага)", buy: 10, sell: 5 },
-    potion: { name: "🍷 Экстракт (+15 Души)", buy: 12, sell: 6 },
-    blood_harp: { name: "🩸 Арфа крови", buy: 18, sell: 9 },
-    ballad: { name: "🎵 Баллада", buy: 15, sell: 7 },
-    aegis: { name: "🛡️ Щит Эгиды (Блок)", buy: 14, sell: 7 },
-    swap_orb: { name: "🔮 Сфера Сдвига", buy: 20, sell: 10 }
+    boots: { name: "🥾 Сапоги (+4 шага)", buy: 10, sell: 5, rarity: 3 },
+    potion: { name: "🍷 Экстракт (+15 Души)", buy: 12, sell: 6, rarity: 3 },
+    blood_harp: { name: "🩸 Арфа крови", buy: 18, sell: 9, rarity: 2 },
+    ballad: { name: "🎵 Баллада", buy: 15, sell: 7, rarity: 2 },
+    aegis: { name: "🛡️ Щит Эгиды", buy: 14, sell: 7, rarity: 2 },
+    swap_orb: { name: "🔮 Сфера Сдвига", buy: 20, sell: 10, rarity: 1 },
+    
+    // Новые предметы
+    scrolls: { name: "📜 Воспаряющие скрижали (+8 кл.)", buy: 22, sell: 11, rarity: 1 },
+    platinum_claw: { name: "🐾 Платиновый коготь", buy: 19, sell: 9, rarity: 2 },
+    rage_poison: { name: "🧪 Яд Спеси (Бафф 2 хода)", buy: 16, sell: 8, rarity: 2 },
+    otraza: { name: "🌺 Отраза (Анти-Глэсс)", buy: 14, sell: 7, rarity: 2 },
+    agna_art: { name: "🎭 Искусство Агны (Редко)", buy: 25, sell: 12, rarity: 1 },
+    bottle_scent: { name: "🫧 Аромат в бутылке", buy: 15, sell: 7, rarity: 2 }
 };
 
 export function generateShopStock() {
-    const allKeys = Object.keys(ITEMS);
+    const weightedPool = [];
+    Object.entries(ITEMS).forEach(([key, item]) => {
+        for (let i = 0; i < (item.rarity || 1); i++) {
+            weightedPool.push(key);
+        }
+    });
     const stock = [];
     for (let i = 0; i < 5; i++) {
-        stock.push(allKeys[Math.floor(Math.random() * allKeys.length)]);
+        stock.push(weightedPool[Math.floor(Math.random() * weightedPool.length)]);
     }
     return stock;
 }
@@ -20,6 +33,7 @@ export function applyItemEffect(itemKey, state, myRole) {
     const me = state[myRole];
     const enemyRole = myRole === "p1" ? "p2" : "p1";
     const enemy = state[enemyRole];
+    const dir = myRole === "p1" ? 1 : -1;
     if (!state.boardMemory) state.boardMemory = {};
 
     if (itemKey === "potion") {
@@ -33,18 +47,54 @@ export function applyItemEffect(itemKey, state, myRole) {
         return "🩸 " + me.name + " играет на Арфе крови! Клетки вокруг соперника превращены в капканы.";
     }
     if (itemKey === "ballad") {
-        const dir = myRole === "p1" ? 1 : -1;
         [me.pos + dir, me.pos + dir * 3].forEach(c => {
             if (c >= 1 && c <= state.size) state.boardMemory[c] = "kara_riosa";
         });
         return "🎵 " + me.name + " поет Балладу Неверделла, создавая благословенные клетки впереди!";
     }
     if (itemKey === "boots") {
-        const dir = myRole === "p1" ? 1 : -1;
         me.pos += 4 * dir;
         if (me.pos > state.size) me.pos = 1;
         if (me.pos < 1) me.pos = state.size;
-        return "🥾 " + me.name + " использует Сапоги Скитальца и совершает рывок вперед!";
+        return "🥾 " + me.name + " использует Сапоги Скитальца и совершает рывок на 4 клетки!";
+    }
+    if (itemKey === "scrolls") {
+        me.pos += 8 * dir;
+        if (me.pos > state.size) me.pos = (me.pos - state.size);
+        if (me.pos < 1) me.pos = (state.size + me.pos);
+        return "📜 " + me.name + " активирует Воспаряющие скрижали и переносится на 8 клеток вперед!";
+    }
+    if (itemKey === "platinum_claw") {
+        const enemyDir = enemyRole === "p1" ? 1 : -1;
+        const traps = ["scorpenid", "taraxacum_event", "plant_embrace_thorns"];
+        for (let step = 1; step <= 3; step++) {
+            const target = enemy.pos + step * enemyDir;
+            if (target >= 1 && target <= state.size) {
+                state.boardMemory[target] = traps[Math.floor(Math.random() * traps.length)];
+            }
+        }
+        return "🐾 " + me.name + " взывает к силе Лиргов! 3 клетки перед соперником превращены в ловушки.";
+    }
+    if (itemKey === "rage_poison") {
+        me.rageTurns = 2;
+        return "🧪 " + me.name + " выпивает Яд Спеси! На 2 хода: +1..3 к шагу и вдвое меньше урона от монстров.";
+    }
+    if (itemKey === "otraza") {
+        const randCell = Math.floor(Math.random() * state.size) + 1;
+        state.boardMemory[randCell] = "glass_chime";
+        return "🌺 " + me.name + " развеивает лепестки Отразы, создавая «Звон Глэссов» на клетке " + randCell + "!";
+    }
+    if (itemKey === "agna_art") {
+        const agnaEvents = ["secret_paths", "unquenchable_dark"];
+        for (let i = 0; i < 2; i++) {
+            const randCell = Math.floor(Math.random() * state.size) + 1;
+            state.boardMemory[randCell] = agnaEvents[Math.floor(Math.random() * agnaEvents.length)];
+        }
+        return "🎭 " + me.name + " применяет Искусство Агны! На карте появились 2 скрытых события теней.";
+    }
+    if (itemKey === "bottle_scent") {
+        enemy.scentDebuff = true;
+        return "🫧 " + me.name + " распыляет Аромат в бутылке! Следующий шаг соперника искажен.";
     }
     if (itemKey === "aegis") {
         me.inv.push("aegis");
