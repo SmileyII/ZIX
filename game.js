@@ -473,9 +473,12 @@ document.getElementById("btn-roll").onclick = async () => {
 
     // Расчет дальности шага с учетом баффов и дебаффов
     let steps = 1;
-    if (me.hero === "crayd") {
+    const heroKey = String(me.hero || "").toLowerCase();
+    const heroTitle = String(me.name || "").toLowerCase();
+
+    if (heroKey === "crayd" || heroTitle.includes("крэйд")) {
         steps = Math.random() < 0.5 ? 5 : 6;
-    } else if (me.hero === "rios") {
+    } else if (heroKey === "rios" || heroTitle.includes("риос")) {
         steps = Math.floor(Math.random() * 3) + 1;
         if (Math.random() < 0.5) me.soul = Math.min(100, me.soul + 1);
     } else {
