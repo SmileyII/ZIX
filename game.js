@@ -473,8 +473,9 @@ document.getElementById("btn-roll").onclick = async () => {
 
     // Расчет дальности шага с учетом баффов и дебаффов
     let steps = 1;
-    if (me.hero === "crayd") steps = Math.random() < 0.5 ? 5 : 6;
-    else if (me.hero === "rios") {
+    if (me.hero === "crayd") {
+        steps = Math.random() < 0.5 ? 5 : 6;
+    } else if (me.hero === "rios") {
         steps = Math.floor(Math.random() * 3) + 1;
         if (Math.random() < 0.5) me.soul = Math.min(100, me.soul + 1);
     } else {
@@ -494,8 +495,15 @@ document.getElementById("btn-roll").onclick = async () => {
     }
     if (me.scentDebuff) {
         me.scentDebuff = false;
-        const movingTowards = (dir === 1 && me.pos < enemy.pos) || (dir === -1 && me.pos > enemy.pos);
-        steps = Math.max(1, steps + (movingTowards ? 1 : -1));
+        // Определяем, идет ли игрок в сторону соперника
+        const isGoingTowards = (dir === 1 && me.pos < enemy.pos) || (dir === -1 && me.pos > enemy.pos);
+        if (isGoingTowards) {
+            steps += 1;
+            logMsg += "🫧 Аромат притягивает вас к врагу (+1 шаг)! ";
+        } else {
+            steps = Math.max(1, steps - 1);
+            logMsg += "🫧 Аромат сбивает с толку при отступлении (-1 шаг)! ";
+        }
     }
 
     me.pos += steps * dir;
