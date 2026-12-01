@@ -7,7 +7,7 @@ export const ITEMS = {
     swap_orb: { name: "🔮 Сфера Сдвига", buy: 20, sell: 10, rarity: 1 },
     
     // Новые предметы
-    scrolls: { name: "📜 Воспаряющие скрижали (+8 кл.)", buy: 22, sell: 11, rarity: 1 },
+    scrolls: { name: "📜 Воспаряющие скрижи (+8 кл.)", buy: 22, sell: 11, rarity: 1 },
     platinum_claw: { name: "🐾 Платиновый коготь", buy: 19, sell: 9, rarity: 2 },
     rage_poison: { name: "🧪 Яд Спеси (Бафф 2 хода)", buy: 16, sell: 8, rarity: 2 },
     otraza: { name: "🌺 Отраза (Анти-Глэсс)", buy: 14, sell: 7, rarity: 2 },
