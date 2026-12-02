@@ -483,7 +483,9 @@ document.getElementById("btn-roll").onclick = async () => {
         if (Math.random() < 0.5) me.soul = Math.min(100, me.soul + 1);
     } else {
         const r = Math.floor(Math.random() * 10) + 1;
-        steps = r <= 4 ? 1 : (r <= 8 ? 2 : 4);
+        if (r <= 4) steps = 1;
+        else if (r <= 8) steps = 2;
+        else steps = 4;
     }
 
     if (me.rageTurns && me.rageTurns > 0) {
@@ -498,7 +500,6 @@ document.getElementById("btn-roll").onclick = async () => {
     }
     if (me.scentDebuff) {
         me.scentDebuff = false;
-        // Определяем, идет ли игрок в сторону соперника
         const isGoingTowards = (dir === 1 && me.pos < enemy.pos) || (dir === -1 && me.pos > enemy.pos);
         if (isGoingTowards) {
             steps += 1;
