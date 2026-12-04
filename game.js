@@ -602,14 +602,14 @@ document.getElementById("btn-roll").onclick = async () => {
         return;
     }
 
-    if (ev.choiceType) {
+    if (ev && ev.choiceType) {
         me.pendingChoice = ev.choiceType;
         s.logs.push(logMsg);
         await set(ref(db, "rooms/" + currentRoomId), s);
         return;
     }
 
-    if (ev.skip) {
+    if (ev && ev.skip) {
         if (evKey === "glass_chime" && me.inv && me.inv.includes("otraza")) {
             logMsg += " 🌺 Цветок Отразы в мешке заглушает Звон Глэссов! Вы не теряете ход.";
         } else {
