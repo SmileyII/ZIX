@@ -119,6 +119,16 @@
 <div class="container">
     <canvas id="blind-canvas" style="display:none; position:fixed; top:0; left:0; width:100vw; height:100vh; z-index:9998; cursor:crosshair; touch-action:none;"></canvas>
     <div id="fire-overlay" style="display:none; position:fixed; top:0; left:0; width:100vw; height:100vh; pointer-events:none; z-index:9999;"></div>
+    <div id="choice-modal" style="display:none; position:fixed; top:0; left:0; width:100vw; height:100vh; background:rgba(10,8,15,0.88); z-index:10000; align-items:center; justify-content:center; padding:20px;">
+    <div style="background:#1a1822; border:2px solid #9b4dca; border-radius:12px; padding:20px; max-width:420px; width:100%; text-align:center; box-shadow:0 10px 30px rgba(0,0,0,0.8);">
+        <h3 id="choice-title" style="color:#d8b4fe; margin-bottom:10px; font-size:1.2rem;">Событие</h3>
+        <p id="choice-desc" style="color:#e6e1f0; font-size:0.9rem; margin-bottom:18px; line-height:1.4;">Описание</p>
+        <div style="display:flex; gap:10px; justify-content:center;">
+            <button id="choice-btn-1" style="flex:1;">Вариант 1</button>
+            <button id="choice-btn-2" class="btn-secondary" style="flex:1;">Вариант 2</button>
+        </div>
+    </div>
+</div>
 
     <h1>🔮 ЗИКС: ИСПЫТАНИЕ НЕВЕРДЕЛЛА</h1>
     <p class="subtitle">Сужающееся измерение • Общая карта • Столкновение душ</p>
