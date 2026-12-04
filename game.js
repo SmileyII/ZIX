@@ -313,6 +313,24 @@ function renderGame() {
     const activeReg = s.activeRegion || "shteld";
     const regTitle = (activeReg === "sancelia" && s.granosActive) ? "🌸 Гранос (Фаза 2 Санцелии)" : REGIONS[activeReg].name;
     document.getElementById("active-region-label").innerText = "Королевство: " + regTitle;
+    
+    const statusLabel = document.getElementById("player-statuses-label");
+    if (statusLabel && s[myRole]) {
+        const p = s[myRole];
+        const activeStatuses = [];
+        if (p.inShadowWorld) activeStatuses.push("🌑 Мир Теней (" + (p.shadowDmgTaken || 0) + "/20 урона)");
+        if (p.rageTurns > 0) activeStatuses.push("🧪 Яд Спеси (" + p.rageTurns + " х.)");
+        if (p.slowTurns > 0) activeStatuses.push("🥀 Замедление (" + p.slowTurns + " х.)");
+        if (p.frostActive) activeStatuses.push("❄️ Стылая сфера");
+        if (p.stealing) activeStatuses.push("💰 Мошна активна");
+        if (p.scentDebuff) activeStatuses.push("🫧 Аромат");
+        if (p.skip) activeStatuses.push("⛓️ Обездвижен");
+        if (p.inv && p.inv.includes("sin_crown")) activeStatuses.push("👑 Корона (" + (p.crownHealed || 0) + "/30)");
+        if (p.inv && p.inv.includes("otraza")) activeStatuses.push("🌺 Отраза (" + (p.otrazaTurns || 3) + " х.)");
+
+        statusLabel.innerText = activeStatuses.length > 0 ? activeStatuses.join(" • ") : "✨ Статусы: чисто";
+        statusLabel.style.color = activeStatuses.length > 0 ? "#facc15" : "#938ca3";
+    }
 
     const turnEl = document.getElementById("turn-status");
     const rollBtn = document.getElementById("btn-roll");
@@ -388,7 +406,7 @@ function renderGame() {
                 const stolen = Math.min(2, victim.fials);
                 victim.fials -= stolen;
                 thief.fials += stolen;
-                fresh.logs.push("💰 Мошна тихо перетянула " + stolen + " фиал(а) у соперника...");
+                fresh.logs.push({ owner: myRole, ownerText: "💰 Мошна украла +" + stolen + " фиал(а).", publicText: null });
                 await set(ref(db, "rooms/" + currentRoomId), fresh);
             }
         });
@@ -520,10 +538,18 @@ if (s.status === "waiting") {
 
     const logEl = document.getElementById("event-log");
     logEl.innerHTML = "";
-    (s.logs || []).slice().reverse().forEach(msg => {
+    (s.logs || []).slice().reverse().forEach(item => {
+        let textToShow = "";
+        if (typeof item === "string") {
+            textToShow = item;
+        } else if (item && typeof item === "object") {
+            textToShow = (item.owner === myRole) ? item.ownerText : item.publicText;
+        }
+        if (!textToShow) return;
+
         const entry = document.createElement("div");
         entry.className = "log-entry";
-        entry.innerText = msg;
+        entry.innerText = textToShow;
         logEl.appendChild(entry);
     });
 }
@@ -857,7 +883,9 @@ async function useItem(idx, itemKey) {
     const s = JSON.parse(JSON.stringify(gameState));
     const me = s[myRole];
     me.inv.splice(idx, 1);
-    const msg = applyItemEffect(itemKey, s, myRole);
-    s.logs.push(msg);
+    const res = applyItemEffect(itemKey, s, myRole);
+    if (res && (res.ownerMsg || res.publicMsg)) {
+        s.logs.push({ owner: myRole, ownerText: res.ownerMsg, publicText: res.publicMsg });
+    }
     await set(ref(db, "rooms/" + currentRoomId), s);
 }
