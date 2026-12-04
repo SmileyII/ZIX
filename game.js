@@ -315,27 +315,39 @@ function renderGame() {
 
         // Интерактивное Горение
         if (me && me.burning) {
-            triggerFire(async () => {
-                const fresh = JSON.parse(JSON.stringify(gameState));
-                if (fresh && fresh[myRole]) {
-                    fresh[myRole].burning = false;
-                    const pMe = fresh[myRole];
-                    if (pMe.inv && pMe.inv.length > 0) {
-                        const burnedIdx = Math.floor(Math.random() * pMe.inv.length);
-                        const burnedName = ITEMS[pMe.inv[burnedIdx]].name;
-                        pMe.inv.splice(burnedIdx, 1);
-                        fresh.logs.push("🔥 Пламя охватило мешок! Сгорел предмет: " + burnedName + "!");
-                    } else {
-                        pMe.soul = Math.max(0, pMe.soul - 10);
-                        fresh.logs.push("🔥 Мешок пуст, и огонь обжег самого героя (-10 Души)!");
-                        if (pMe.soul <= 0) {
-                            fresh.status = "finished";
-                            fresh.winner = enemyRole;
-                        }
+            triggerFire(
+                async () => {
+                    // Успешное тушение всех огоньков навсегда
+                    const fresh = JSON.parse(JSON.stringify(gameState));
+                    if (fresh && fresh[myRole]) {
+                        fresh[myRole].burning = false;
+                        fresh.logs.push("💦 " + fresh[myRole].name + " успешно потушил пламя и спас свои вещи!");
+                        await set(ref(db, "rooms/" + currentRoomId), fresh);
                     }
-                    await set(ref(db, "rooms/" + currentRoomId), fresh);
+                },
+                async () => {
+                    // Огонь разросся и сжег предмет
+                    const fresh = JSON.parse(JSON.stringify(gameState));
+                    if (fresh && fresh[myRole]) {
+                        fresh[myRole].burning = false;
+                        const pMe = fresh[myRole];
+                        if (pMe.inv && pMe.inv.length > 0) {
+                            const burnedIdx = Math.floor(Math.random() * pMe.inv.length);
+                            const burnedName = ITEMS[pMe.inv[burnedIdx]].name;
+                            pMe.inv.splice(burnedIdx, 1);
+                            fresh.logs.push("🔥 Пламя охватило мешок! Сгорел предмет: " + burnedName + "!");
+                        } else {
+                            pMe.soul = Math.max(0, pMe.soul - 10);
+                            fresh.logs.push("🔥 Мешок пуст, и огонь обжег самого героя (-10 Души)!");
+                            if (pMe.soul <= 0) {
+                                fresh.status = "finished";
+                                fresh.winner = enemyRole;
+                            }
+                        }
+                        await set(ref(db, "rooms/" + currentRoomId), fresh);
+                    }
                 }
-            });
+            );
         }
 
         // Фоновая Мошна карманника
@@ -414,10 +426,7 @@ function renderGame() {
         if (s.p1 && s.p1.pos === i) icons += (s.p1.icon || "👤");
         if (s.p2 && s.p2.pos === i) icons += (s.p2.icon || "😈");
         if (!icons && evObj) {
-            if (evObj.color === "empty_waste") icons = "⚪";
-            else if (evObj.color === "statue") icons = "🟡";
-            else if (evObj.color === "scorpenid") icons = "🟣";
-            else icons = "🟢";
+            icons = evObj.icon || "⚪";
         }
 
         const numSpan = document.createElement("span");
