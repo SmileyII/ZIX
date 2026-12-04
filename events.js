@@ -10,6 +10,8 @@ export const EVENTS = {
     // Агна
     secret_paths: { icon: "🐍", text: "🐍 Тайные тропы Агны: вы скользите вдоль дорог, совершая +3 шага вперед!", fials: 0, soul: 0, skip: false, extraSteps: 3, color: "kara_riosa" },
     unquenchable_dark: { icon: "🌑", text: "🌑 Неугасаемая тьма! Сгусток мрака наносит удар (-5 Души) и накладывает слепоту!", fials: 0, soul: -5, skip: false, blind: true, color: "scorpenid" },
+    assassin_ambush: { icon: "🗡️", text: "🗡️ Засада убийц Агны! Из теней выходят клинки.", fials: 0, soul: 0, skip: false, choiceType: "ambush", color: "taraxacum_event" },
+    shadow_world: { icon: "🌀", text: "🌀 Разлом в Мир Теней! Пространство искажается.", fials: 0, soul: 0, skip: false, choiceType: "shadow", color: "scorpenid" }
 
     // Санцелия
     glass_chime: { icon: "🔔", text: "🔔 Звон Глэссов: вы замираете, пережидая слежку. Пропуск следующего хода.", fials: 0, soul: 0, skip: true, color: "scorpenid" },
