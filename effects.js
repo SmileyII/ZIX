@@ -50,7 +50,7 @@ export function triggerBlindness(onClearCallback) {
 }
 
 // 2. ГОРЕНИЕ: Огонь расползается по экрану; нужно кликать по языкам пламени
-export function triggerFire(onBurnPenaltyCallback) {
+export function triggerFire(onExtinguishCallback, onBurnPenaltyCallback) {
     const overlay = document.getElementById("fire-overlay");
     if (!overlay || overlay.style.display === "block") return;
 
@@ -71,6 +71,7 @@ export function triggerFire(onBurnPenaltyCallback) {
             if (flamesCount <= 0) {
                 clearInterval(fireInterval);
                 overlay.style.display = "none";
+                if (onExtinguishCallback) onExtinguishCallback();
             }
         };
 
@@ -82,11 +83,16 @@ export function triggerFire(onBurnPenaltyCallback) {
             clearInterval(fireInterval);
             overlay.style.display = "none";
             overlay.innerHTML = "";
+
+            // Красная вспышка по краям экрана при сгорании
+            document.body.classList.remove("burn-flash-effect");
+            void document.body.offsetWidth;
+            document.body.classList.add("burn-flash-effect");
+
             if (onBurnPenaltyCallback) onBurnPenaltyCallback();
         }
     }
 
-    // Стартуем с 3 очагов, каждые 2 секунды добавляется новый
     spawnFlame();
     spawnFlame();
     spawnFlame();
