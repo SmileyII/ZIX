@@ -13,7 +13,9 @@ export const ITEMS = {
     bottle_scent: { name: "🫧 Аромат в бутылке", buy: 15, sell: 7, rarity: 2 },
     pickpocket: { name: "💰 Мошна карманника", buy: 17, sell: 8, rarity: 2 },
     fire_flask: { name: "🔥 Склянка с пламенем", buy: 21, sell: 10, rarity: 1 },
-    sin_crown: { name: "👑 Корона греха (Проклятие)", buy: 8, sell: 0, rarity: 1 }
+    sin_crown: { name: "👑 Корона греха (Проклятие)", buy: 8, sell: 0, rarity: 1 },
+    sofilett_clock: { name: "⏳ Часы Софилетт (Редко)", buy: 26, sell: 13, rarity: 1 },
+    frost_sphere: { name: "❄️ Стылая сфера (Очень редко)", buy: 28, sell: 14, rarity: 1 }
 };
 
 export function generateShopStock() {
@@ -149,6 +151,28 @@ export function applyItemEffect(itemKey, state, myRole) {
         me.pos = enemy.pos;
         enemy.pos = tempPos;
         return "🔮 " + me.name + " активирует Сферу Сдвига и меняется местами с соперником!";
+    }
+    if (itemKey === "sofilett_clock") {
+        const sacrificeCount = (me.inv || []).length;
+        if (sacrificeCount === 0) {
+            me.inv.push("sofilett_clock");
+            return "⏳ Часам Софилетт нужна жертва! В вашем мешке нет других предметов.";
+        }
+        const history = me.history || [];
+        const targetIdx = Math.max(0, history.length - sacrificeCount);
+        const pastSnap = history[targetIdx];
+        me.inv = []; // Все предметы сгорают ради отката времени
+        if (pastSnap) {
+            me.pos = pastSnap.pos;
+            me.soul = pastSnap.soul;
+            me.fials = pastSnap.fials;
+            return "⏳ ЧАСЫ СОФИЛЕТТ! Принеся в жертву " + sacrificeCount + " предмет(а), вы отмотали время назад и восстановили Душу (" + me.soul + ") и фиалы (" + me.fials + ")!";
+        }
+        return "⏳ Часы Софилетт поглотили " + sacrificeCount + " предмет(а), но прошлое оказалось слишком близко.";
+    }
+    if (itemKey === "frost_sphere") {
+        me.frostActive = true;
+        return "❄️ Стылая сфера активирована! Соперник замерзнет в радиусе 5 клеток от вас (-2 к вашему шагу и -2 Души за ход).";
     }
     return "";
 }
