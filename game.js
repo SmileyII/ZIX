@@ -602,7 +602,6 @@ document.getElementById("btn-roll").onclick = async () => {
         return;
     }
 
-    // Если событие требует выбора (Засада убийц или Мир теней) — открываем окно и ждем решения
     if (ev.choiceType) {
         me.pendingChoice = ev.choiceType;
         s.logs.push(logMsg);
