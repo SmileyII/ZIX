@@ -1,6 +1,6 @@
 import { HEROES } from "./heroes.js";
 import { REGIONS } from "./regions.js";
-import { EVENTS } from "./events.js";
+import { EVENTS, EVENT_CHOICES, applyEventChoice } from "./events.js";
 import { ITEMS, generateShopStock, applyItemEffect } from "./items.js";
 import { triggerBlindness, triggerFire, checkBackstab, syncPickpocketTimer } from "./effects.js";
 
@@ -284,79 +284,26 @@ document.getElementById("p1-box").onclick = () => { if (myRole === "p1") catchPi
 document.getElementById("p2-box").onclick = () => { if (myRole === "p2") catchPickpocket(); };
 
 function openChoiceModal(choiceType) {
+    const cfg = EVENT_CHOICES[choiceType];
+    if (!cfg) return;
     const modal = document.getElementById("choice-modal");
-    const titleEl = document.getElementById("choice-title");
-    const descEl = document.getElementById("choice-desc");
+    document.getElementById("choice-title").innerText = cfg.title;
+    document.getElementById("choice-desc").innerText = cfg.desc;
     const btn1 = document.getElementById("choice-btn-1");
     const btn2 = document.getElementById("choice-btn-2");
-
+    btn1.innerText = cfg.btn1.text;
+    btn2.innerText = cfg.btn2.text;
+    btn1.onclick = () => resolveChoice(cfg.btn1.action);
+    btn2.onclick = () => resolveChoice(cfg.btn2.action);
     modal.style.display = "flex";
-
-    if (choiceType === "ambush") {
-        titleEl.innerText = "🗡️ Засада убийц Агны!";
-        descEl.innerText = "Наемники преградили путь. Примете бой или попытаетесь прорваться?";
-        btn1.innerText = "⚔️ Сразиться (-10 Души, лут)";
-        btn2.innerText = "💨 Сбежать (-5 Души, +3 шага)";
-        btn1.onclick = () => resolveChoice("ambush_fight");
-        btn2.onclick = () => resolveChoice("ambush_run");
-    } else if (choiceType === "shadow") {
-        titleEl.innerText = "🌀 Шаг в Мир Теней";
-        descEl.innerText = "Войти во тьму? Ваши шаги будут передаваться врагу, а его шаги — отниматься у вас. Выход — после получения 20 урона.";
-        btn1.innerText = "🌑 Войти в тень";
-        btn2.innerText = "🚶 Пройти мимо";
-        btn1.onclick = () => resolveChoice("shadow_enter");
-        btn2.onclick = () => resolveChoice("shadow_skip");
-    }
 }
 
 async function resolveChoice(decision) {
     document.getElementById("choice-modal").style.display = "none";
     if (!gameState || gameState.status !== "playing") return;
-
     const s = JSON.parse(JSON.stringify(gameState));
-    const me = s[myRole];
-    const enemyRole = myRole === "p1" ? "p2" : "p1";
-    const enemy = s[enemyRole];
-    const dir = myRole === "p1" ? 1 : -1;
-    me.pendingChoice = null;
-
-    if (decision === "ambush_fight") {
-        me.soul = Math.max(0, me.soul - 10);
-        const lootFials = Math.floor(Math.random() * 6) + 5;
-        const lootItem = Math.random() < 0.5 ? "rage_poison" : "pickpocket";
-        me.fials += lootFials;
-        if (!me.inv) me.inv = [];
-        me.inv.push(lootItem);
-        s.logs.push("⚔️ " + me.name + " принял бой с убийцами (-10 Души)! Трофеи: +" + lootFials + " фиалов и " + ITEMS[lootItem].name + "!");
-        if (me.soul <= 0) {
-            s.status = "finished";
-            s.winner = enemyRole;
-            s.logs.push("💀 " + me.name + " пал в засаде!");
-        }
-    } else if (decision === "ambush_run") {
-        me.soul = Math.max(0, me.soul - 5);
-        me.pos += 3 * dir;
-        if (me.pos > s.size) me.pos = 1;
-        if (me.pos < 1) me.pos = s.size;
-        s.logs.push("💨 " + me.name + " вырывается из засады (-5 Души) и отскакивает на 3 шага вперед!");
-        if (me.soul <= 0) {
-            s.status = "finished";
-            s.winner = enemyRole;
-            s.logs.push("💀 Раны оказались смертельными!");
-        } else if (me.pos === enemy.pos) {
-            s.status = "finished";
-            s.winner = me.soul >= enemy.soul ? myRole : enemyRole;
-            s.logs.push("⚔️ Побег привел к столкновению лоб в лоб!");
-        }
-    } else if (decision === "shadow_enter") {
-        me.inShadowWorld = true;
-        me.shadowDmgTaken = 0;
-        s.logs.push("🌑 " + me.name + " шагнул в Мир Теней! Пространство исказилось (выход при получении 20 урона).");
-    } else if (decision === "shadow_skip") {
-        s.logs.push("🚶 " + me.name + " обошел разлом Мира Теней стороной.");
-    }
-
-    s.turn = enemyRole;
+    applyEventChoice(decision, s, myRole);
+    s.turn = myRole === "p1" ? "p2" : "p1";
     s.turnStart = Date.now();
     await set(ref(db, "rooms/" + currentRoomId), s);
 }
