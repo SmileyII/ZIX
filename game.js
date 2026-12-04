@@ -815,10 +815,14 @@ document.getElementById("btn-roll").onclick = async () => {
     }
 
     if (ev.choiceType) {
-        me.pendingChoice = ev.choiceType;
-        s.logs.push(logMsg);
-        await set(ref(db, "rooms/" + currentRoomId), s);
-        return;
+        if (ev.choiceType === "shadow" && me.inShadowWorld) {
+            logMsg += " 🌑 Вы уже блуждаете в Мире Теней — повторный разлом не действует.";
+        } else {
+            me.pendingChoice = ev.choiceType;
+            s.logs.push(logMsg);
+            await set(ref(db, "rooms/" + currentRoomId), s);
+            return;
+        }
     }
 
     if (ev.skip) {
