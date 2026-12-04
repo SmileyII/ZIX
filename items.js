@@ -61,15 +61,33 @@ export function applyItemEffect(itemKey, state, myRole) {
         return "🎵 " + me.name + " поет Балладу Неверделла, создавая благословенные клетки впереди!";
     }
     if (itemKey === "boots") {
+        if (me.skip) {
+            me.inv.push("boots");
+            return "⛓️ Вы обездвижены ловушкой и не можете использовать Сапоги Скитальца!";
+        }
         me.pos += 4 * dir;
-        if (me.pos > state.size) me.pos = 1;
-        if (me.pos < 1) me.pos = state.size;
+        if (me.pos > state.size) {
+            me.pos = 1;
+            state.size = Math.max(15, state.size - 2);
+        } else if (me.pos < 1) {
+            me.pos = state.size;
+            state.size = Math.max(15, state.size - 2);
+        }
         return "🥾 " + me.name + " использует Сапоги Скитальца и совершает рывок на 4 клетки!";
     }
     if (itemKey === "scrolls") {
+        if (me.skip) {
+            me.inv.push("scrolls");
+            return "⛓️ Вы обездвижены ловушкой и не можете активировать Скрижали!";
+        }
         me.pos += 8 * dir;
-        if (me.pos > state.size) me.pos = (me.pos - state.size);
-        if (me.pos < 1) me.pos = (state.size + me.pos);
+        if (me.pos > state.size) {
+            me.pos = (me.pos - state.size);
+            state.size = Math.max(15, state.size - 2);
+        } else if (me.pos < 1) {
+            me.pos = (state.size + me.pos);
+            state.size = Math.max(15, state.size - 2);
+        }
         return "📜 " + me.name + " активирует Воспаряющие скрижали и переносится на 8 клеток вперед!";
     }
     if (itemKey === "platinum_claw") {
