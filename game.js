@@ -134,7 +134,7 @@ document.getElementById("btn-create").onclick = async () => {
             winner: null,
             boardMemory: {},
             logs: ["🌀 " + profile.name + " (" + h.name + ") открыл разлом. Предпочтение: " + REGIONS[selectedRegion].name + "."],
-            p1: { userName: profile.name, hero: selectedHero, icon: h.icon, name: h.name, regionChoice: selectedRegion, pos: 1, soul: h.soul, fials: h.fials, inv: [...h.inv], skip: false, loopDone: false, otrazaTurns: 0 },
+            p1: { userName: profile.name, hero: selectedHero, icon: h.icon, name: h.name, regionChoice: selectedRegion, pos: 1, soul: h.soul, fials: h.fials, inv: [...h.inv], skip: false, loopDone: false, otrazaTurns: 0, history: [{ pos: 1, soul: h.soul, fials: h.fials }] },
             p2: null
         };
 
@@ -170,7 +170,7 @@ document.getElementById("btn-join").onclick = async () => {
         activeRegion: chosenReg,
         turnStart: Date.now(),
         logs: updatedLogs,
-        p2: { userName: profile.name, hero: selectedHero, icon: h.icon, name: h.name, regionChoice: selectedRegion, pos: 60, soul: h.soul, fials: h.fials, inv: [...h.inv], skip: false, loopDone: false, otrazaTurns: 0 }
+        p2: { userName: profile.name, hero: selectedHero, icon: h.icon, name: h.name, regionChoice: selectedRegion, pos: 60, soul: h.soul, fials: h.fials, inv: [...h.inv], skip: false, loopDone: false, otrazaTurns: 0, history: [{ pos: 60, soul: h.soul, fials: h.fials }] }
     });
 
     enterRoom(roomCode, "p2");
@@ -198,6 +198,10 @@ function startTurnTimer() {
     timerInterval = setInterval(async () => {
         if (!gameState || gameState.status !== "playing") {
             document.getElementById("turn-timer").innerText = "⏱️ --";
+            return;
+        }
+        if (gameState[myRole] && gameState[myRole].pendingChoice) {
+            document.getElementById("turn-timer").innerText = "⏱️ Выбор";
             return;
         }
         const elapsed = Math.floor((Date.now() - (gameState.turnStart || Date.now())) / 1000);
@@ -249,14 +253,13 @@ document.getElementById("btn-rematch").onclick = async () => {
         winner: null,
         boardMemory: {},
         logs: ["🔄 РЕВАНШ! Рулетка 50/50 выбрала: " + REGIONS[chosenReg].name + "! Прилавок торговца обновлен."],
-        p1: { userName: gameState.p1.userName, hero: gameState.p1.hero, icon: h1.icon, name: h1.name, regionChoice: gameState.p1.regionChoice, pos: 1, soul: h1.soul, fials: h1.fials, inv: [...h1.inv], skip: false, loopDone: false, otrazaTurns: 0 },
-        p2: { userName: gameState.p2.userName, hero: gameState.p2.hero, icon: h2.icon, name: h2.name, regionChoice: gameState.p2.regionChoice, pos: 60, soul: h2.soul, fials: h2.fials, inv: [...h2.inv], skip: false, loopDone: false, otrazaTurns: 0 }
+        p1: { userName: gameState.p1.userName, hero: gameState.p1.hero, icon: h1.icon, name: h1.name, regionChoice: gameState.p1.regionChoice, pos: 1, soul: h1.soul, fials: h1.fials, inv: [...h1.inv], skip: false, loopDone: false, otrazaTurns: 0, history: [{ pos: 1, soul: h1.soul, fials: h1.fials }] },
+        p2: { userName: gameState.p2.userName, hero: gameState.p2.hero, icon: h2.icon, name: h2.name, regionChoice: gameState.p2.regionChoice, pos: 60, soul: h2.soul, fials: h2.fials, inv: [...h2.inv], skip: false, loopDone: false, otrazaTurns: 0, history: [{ pos: 60, soul: h2.soul, fials: h2.fials }] }
     };
 
     await set(ref(db, "rooms/" + currentRoomId), rematchData);
 };
 
-// Поимка вора при клике на свою плашку статов
 async function catchPickpocket() {
     if (!gameState || gameState.status !== "playing") return;
     const enemyRole = myRole === "p1" ? "p2" : "p1";
@@ -280,6 +283,84 @@ async function catchPickpocket() {
 document.getElementById("p1-box").onclick = () => { if (myRole === "p1") catchPickpocket(); };
 document.getElementById("p2-box").onclick = () => { if (myRole === "p2") catchPickpocket(); };
 
+function openChoiceModal(choiceType) {
+    const modal = document.getElementById("choice-modal");
+    const titleEl = document.getElementById("choice-title");
+    const descEl = document.getElementById("choice-desc");
+    const btn1 = document.getElementById("choice-btn-1");
+    const btn2 = document.getElementById("choice-btn-2");
+
+    modal.style.display = "flex";
+
+    if (choiceType === "ambush") {
+        titleEl.innerText = "🗡️ Засада убийц Агны!";
+        descEl.innerText = "Наемники преградили путь. Примете бой или попытаетесь прорваться?";
+        btn1.innerText = "⚔️ Сразиться (-10 Души, лут)";
+        btn2.innerText = "💨 Сбежать (-5 Души, +3 шага)";
+        btn1.onclick = () => resolveChoice("ambush_fight");
+        btn2.onclick = () => resolveChoice("ambush_run");
+    } else if (choiceType === "shadow") {
+        titleEl.innerText = "🌀 Шаг в Мир Теней";
+        descEl.innerText = "Войти во тьму? Ваши шаги будут передаваться врагу, а его шаги — отниматься у вас. Выход — после получения 20 урона.";
+        btn1.innerText = "🌑 Войти в тень";
+        btn2.innerText = "🚶 Пройти мимо";
+        btn1.onclick = () => resolveChoice("shadow_enter");
+        btn2.onclick = () => resolveChoice("shadow_skip");
+    }
+}
+
+async function resolveChoice(decision) {
+    document.getElementById("choice-modal").style.display = "none";
+    if (!gameState || gameState.status !== "playing") return;
+
+    const s = JSON.parse(JSON.stringify(gameState));
+    const me = s[myRole];
+    const enemyRole = myRole === "p1" ? "p2" : "p1";
+    const enemy = s[enemyRole];
+    const dir = myRole === "p1" ? 1 : -1;
+    me.pendingChoice = null;
+
+    if (decision === "ambush_fight") {
+        me.soul = Math.max(0, me.soul - 10);
+        const lootFials = Math.floor(Math.random() * 6) + 5;
+        const lootItem = Math.random() < 0.5 ? "rage_poison" : "pickpocket";
+        me.fials += lootFials;
+        if (!me.inv) me.inv = [];
+        me.inv.push(lootItem);
+        s.logs.push("⚔️ " + me.name + " принял бой с убийцами (-10 Души)! Трофеи: +" + lootFials + " фиалов и " + ITEMS[lootItem].name + "!");
+        if (me.soul <= 0) {
+            s.status = "finished";
+            s.winner = enemyRole;
+            s.logs.push("💀 " + me.name + " пал в засаде!");
+        }
+    } else if (decision === "ambush_run") {
+        me.soul = Math.max(0, me.soul - 5);
+        me.pos += 3 * dir;
+        if (me.pos > s.size) me.pos = 1;
+        if (me.pos < 1) me.pos = s.size;
+        s.logs.push("💨 " + me.name + " вырывается из засады (-5 Души) и отскакивает на 3 шага вперед!");
+        if (me.soul <= 0) {
+            s.status = "finished";
+            s.winner = enemyRole;
+            s.logs.push("💀 Раны оказались смертельными!");
+        } else if (me.pos === enemy.pos) {
+            s.status = "finished";
+            s.winner = me.soul >= enemy.soul ? myRole : enemyRole;
+            s.logs.push("⚔️ Побег привел к столкновению лоб в лоб!");
+        }
+    } else if (decision === "shadow_enter") {
+        me.inShadowWorld = true;
+        me.shadowDmgTaken = 0;
+        s.logs.push("🌑 " + me.name + " шагнул в Мир Теней! Пространство исказилось (выход при получении 20 урона).");
+    } else if (decision === "shadow_skip") {
+        s.logs.push("🚶 " + me.name + " обошел разлом Мира Теней стороной.");
+    }
+
+    s.turn = enemyRole;
+    s.turnStart = Date.now();
+    await set(ref(db, "rooms/" + currentRoomId), s);
+}
+
 function renderGame() {
     const s = gameState;
     const activeReg = s.activeRegion || "shteld";
@@ -291,7 +372,6 @@ function renderGame() {
     const rematchBtn = document.getElementById("btn-rematch");
     const me = s[myRole];
     const enemyRole = myRole === "p1" ? "p2" : "p1";
-    const enemy = s[enemyRole];
 
     if (s.status === "playing") {
         matchRecorded = false;
@@ -301,7 +381,12 @@ function renderGame() {
             playRouletteAnimation(activeReg);
         }
 
-        // Интерактивная Слепота
+        if (me && me.pendingChoice) {
+            openChoiceModal(me.pendingChoice);
+        } else {
+            document.getElementById("choice-modal").style.display = "none";
+        }
+
         if (me && me.blinded) {
             triggerBlindness(async () => {
                 const fresh = JSON.parse(JSON.stringify(gameState));
@@ -313,11 +398,9 @@ function renderGame() {
             });
         }
 
-        // Интерактивное Горение
         if (me && me.burning) {
             triggerFire(
                 async () => {
-                    // Успешное тушение всех огоньков навсегда
                     const fresh = JSON.parse(JSON.stringify(gameState));
                     if (fresh && fresh[myRole]) {
                         fresh[myRole].burning = false;
@@ -326,7 +409,6 @@ function renderGame() {
                     }
                 },
                 async () => {
-                    // Огонь разросся и сжег предмет
                     const fresh = JSON.parse(JSON.stringify(gameState));
                     if (fresh && fresh[myRole]) {
                         fresh[myRole].burning = false;
@@ -350,7 +432,6 @@ function renderGame() {
             );
         }
 
-        // Фоновая Мошна карманника
         syncPickpocketTimer(Boolean(me && me.stealing), async () => {
             if (!gameState || gameState.status !== "playing") return;
             const fresh = JSON.parse(JSON.stringify(gameState));
@@ -395,7 +476,7 @@ function renderGame() {
     } else if (s.turn === myRole) {
         turnEl.innerText = "🟢 ВАШ ХОД!";
         turnEl.className = "turn-indicator";
-        rollBtn.disabled = false;
+        rollBtn.disabled = Boolean(me && me.pendingChoice);
     } else {
         turnEl.innerText = "⏳ Ход соперника...";
         turnEl.className = "turn-indicator wait";
@@ -440,7 +521,7 @@ function renderGame() {
         boardEl.appendChild(cell);
     }
 
-    const isMyTurn = (s.status === "playing" && s.turn === myRole);
+    const isMyTurn = (s.status === "playing" && s.turn === myRole && !(me && me.pendingChoice));
 
     const invEl = document.getElementById("inventory-list");
     invEl.innerHTML = "";
@@ -536,206 +617,47 @@ document.getElementById("btn-roll").onclick = async () => {
     const enemyRole = myRole === "p1" ? "p2" : "p1";
     const enemy = s[enemyRole];
     const dir = myRole === "p1" ? 1 : -1;
+    const enemyDir = enemyRole === "p1" ? 1 : -1;
     let logMsg = "";
 
-    // Проклятие Короны греха (-1 Души каждый ход)
-    if (me.inv && me.inv.includes("sin_crown")) {
-        me.soul = Math.max(0, me.soul - 1);
-        logMsg += "👑 Корона греха высасывает -1 Души! ";
-        if (me.soul <= 0) {
-            s.status = "finished";
-            s.winner = enemyRole;
-            s.logs.push(logMsg + "💀 Проклятие добило " + me.name + "!");
-            await set(ref(db, "rooms/" + currentRoomId), s);
-            return;
-        }
-    }
+    // Сохранение снимка состояния в историю для Часов Софилетт
+    if (!me.history) me.history = [];
+    me.history.push({ pos: me.pos, soul: me.soul, fials: me.fials });
+    if (me.history.length > 10) me.history.shift();
 
-    if (me.inv && me.inv.includes("otraza")) {
-        me.otrazaTurns = (me.otrazaTurns || 3) - 1;
-        if (me.otrazaTurns <= 0) {
-            me.inv.splice(me.inv.indexOf("otraza"), 1);
-            logMsg += "🥀 Лепестки Отразы в мешке увяли и рассыпались. ";
-        }
-    }
-
-    if (me.skip) {
-        me.skip = false;
-        s.logs.push(logMsg + "⏳ " + me.name + " пропускает ход, выбираясь из пут!");
+    // Проверка заморозки от Стылой сферы соперника (в радиусе 5 клеток)
+    if (enemy.frostActive && Math.abs(me.pos - enemy.pos) <= 5) {
+        s.logs.push("❄️ " + me.name + " скован ледяной аурой Стылой сферы соперника и не может сдвинуться с места!");
         s.turn = enemyRole;
         s.turnStart = Date.now();
         await set(ref(db, "rooms/" + currentRoomId), s);
         return;
     }
 
-    let steps = 1;
-    const hId = String(me.hero || "").toLowerCase();
-    const hName = String(me.name || "").toLowerCase();
-
-    if (hId === "crayd" || hName.includes("крэйд")) {
-        steps = Math.random() < 0.5 ? 5 : 6;
-    } else if (hId === "rios" || hName.includes("риос")) {
-        steps = Math.floor(Math.random() * 3) + 1;
-        if (Math.random() < 0.5) me.soul = Math.min(100, me.soul + 1);
-    } else {
-        const r = Math.floor(Math.random() * 10) + 1;
-        steps = r <= 4 ? 1 : (r <= 8 ? 2 : 4);
+    // Побочный эффект Стылой сферы на владельца (-2 Души за ход)
+    if (me.frostActive) {
+        me.soul = Math.max(0, me.soul - 2);
+        logMsg += "❄️ Стылая сфера обжигает холодом (-2 Души)! ";
     }
 
-    if (me.rageTurns && me.rageTurns > 0) {
-        steps += Math.floor(Math.random() * 3) + 1;
-        me.rageTurns -= 1;
-        logMsg += "🧪 Яд Спеси ускоряет шаг! ";
-    }
-    if (me.slowTurns && me.slowTurns > 0) {
-        steps = Math.max(1, steps - 3);
-        me.slowTurns -= 1;
-        logMsg += "🥀 Шипы замедляют движение! ";
-    }
-    if (me.scentDebuff) {
-        me.scentDebuff = false;
-        const isGoingTowards = (dir === 1 && me.pos < enemy.pos) || (dir === -1 && me.pos > enemy.pos);
-        steps = Math.max(1, steps + (isGoingTowards ? 1 : -1));
-    }
-
-    const prevPos = me.pos;
-    me.pos += steps * dir;
-    logMsg += "🎲 " + me.name + " делает шаг на " + steps + " кл. ";
-
-    // Проверка Удара из ножен и касания Короны греха при прохождении мимо врага
-    const backstabDmg = checkBackstab(prevPos, me.pos, dir, enemy);
-    if (backstabDmg > 0) {
-        enemy.soul = Math.max(0, enemy.soul - backstabDmg);
-        logMsg += "🗡️ УДАР ИЗ НОЖЕН! Вы раните дезориентированного соперника на -" + backstabDmg + " Души! ";
-    }
+    // Проклятие Короны греха (-1 Души каждый ход)
     if (me.inv && me.inv.includes("sin_crown")) {
-        const passed = (dir === 1 && prevPos < enemy.pos && me.pos > enemy.pos) || (dir === -1 && prevPos > enemy.pos && me.pos < enemy.pos);
-        if (passed) {
-            enemy.soul = Math.max(0, enemy.soul - 1);
-            logMsg += "👑 Проклятие Короны задевает соперника (-1 Души)! ";
-        }
-    }
-    if (enemy.soul <= 0) {
-        s.status = "finished";
-        s.winner = myRole;
-        s.logs.push(logMsg + "🏆 Соперник повержен внезапным ударом!");
-        await set(ref(db, "rooms/" + currentRoomId), s);
-        return;
-    }
-
-    let reachedEdge = false;
-    if (me.pos > s.size) {
-        me.pos = 1;
-        reachedEdge = true;
-    } else if (me.pos < 1) {
-        me.pos = s.size;
-        reachedEdge = true;
-    }
-
-    if (reachedEdge) {
-        s.size = Math.max(15, s.size - 2);
-        s.shopStock = generateShopStock();
-        me.loopDone = true;
-        logMsg += "🔥 Край сгорел! Поле сжалось, прилавок обновлен. ";
-        if (me.hero === "crayd") { me.soul += 5; me.fials += 5; }
-
-        if (s.activeRegion === "agna") {
-            const darkCell = Math.floor(Math.random() * s.size) + 1;
-            if (!s.boardMemory) s.boardMemory = {};
-            s.boardMemory[darkCell] = "unquenchable_dark";
-            logMsg += "🌑 В Агне сгустилась Неугасаемая тьма! ";
-        }
-        if (s.activeRegion === "sancelia" && !s.granosActive && s.p1.loopDone && s.p2 && s.p2.loopDone) {
-            s.granosActive = true;
-            s.boardMemory = {};
-            logMsg += "🌸 ОБА ИГРОКА ПРОШЛИ КРУГ! Санцелия расцветает и превращается в Гранос! ";
-        }
-    }
-
-    if (enemy.pos > s.size) enemy.pos = s.size;
-
-    if (me.pos === enemy.pos) {
-        s.status = "finished";
-        let winnerText = "";
-        if (me.soul > enemy.soul) {
-            s.winner = myRole;
-            winnerText = "🏆 Побеждает " + me.name + " (Душа: " + me.soul + " против " + enemy.soul + ")!";
-        } else if (enemy.soul > me.soul) {
-            s.winner = enemyRole;
-            winnerText = "🏆 Побеждает " + enemy.name + " (Душа: " + enemy.soul + " против " + me.soul + ")!";
-        } else {
-            s.winner = me.fials >= enemy.fials ? myRole : enemyRole;
-            winnerText = me.fials >= enemy.fials ? "🏆 Ничья по Душе, но по фиалам побеждает " + me.name + "!" : "🏆 По фиалам побеждает " + enemy.name + "!";
-        }
-
-        s.logs.push("⚔️ СТОЛКНОВЕНИЕ ЛОБ В ЛОБ! " + winnerText);
-        await set(ref(db, "rooms/" + currentRoomId), s);
-        return;
-    }
-
-    if (!s.boardMemory) s.boardMemory = {};
-    let evKey = s.boardMemory[me.pos];
-    if (!evKey) {
-        const regObj = REGIONS[s.activeRegion || "shteld"];
-        const currentPool = (s.activeRegion === "sancelia" && s.granosActive) ? regObj.altPool : regObj.pool;
-        evKey = currentPool[Math.floor(Math.random() * currentPool.length)];
-        s.boardMemory[me.pos] = evKey;
-    } else {
-        logMsg += "[Повторная метка] ";
-    }
-
-    const ev = EVENTS[evKey];
-    let soulDelta = ev.soul;
-    let eventText = ev.text;
-
-    if (soulDelta < 0 && me.rageTurns && me.rageTurns > 0) {
-        soulDelta = Math.ceil(soulDelta / 2);
-        eventText += " [🧪 Яд Спеси смягчил удар: " + soulDelta + " Души]";
-    }
-
-    logMsg += eventText;
-    me.fials += ev.fials;
-
-    if (soulDelta > 0 && me.inv && me.inv.includes("sin_crown")) {
-        me.crownHealed = (me.crownHealed || 0) + soulDelta;
-        if (me.crownHealed >= 30) {
-            me.inv.splice(me.inv.indexOf("sin_crown"), 1);
-            logMsg += " 👑 Исцеление сняло проклятую Корону греха! ";
-        }
-    }
-    me.soul = Math.min(100, Math.max(0, me.soul + soulDelta));
-
-    if (ev.blind) me.blinded = true;
-    if (ev.extraSteps) {
-        me.pos += ev.extraSteps * dir;
-        let extraEdge = false;
-        if (me.pos > s.size) {
-            me.pos = 1;
-            extraEdge = true;
-        } else if (me.pos < 1) {
-            me.pos = s.size;
-            extraEdge = true;
-        }
-        if (extraEdge) {
-            s.size = Math.max(15, s.size - 2);
-            s.shopStock = generateShopStock();
-            me.loopDone = true;
-            logMsg += " 🔥 Рывок сжег край измерения! Поле сжалось, прилавок обновлен. ";
-            if (hId === "crayd" || hName.includes("крэйд")) { me.soul += 5; me.fials += 5; }
-            if (enemy.pos > s.size) enemy.pos = s.size;
-        }
-    }
-    if (ev.slowTurns) me.slowTurns = ev.slowTurns;
-    if (ev.giveItem) {
-        if (!me.inv) me.inv = [];
-        me.inv.push(ev.giveItem);
-        if (ev.giveItem === "otraza") me.otrazaTurns = 3;
+        me.soul = Math.max(0, me.soul - 1);
+        logMsg += "👑 Корона греха высасывает -1 Души! ";
     }
 
     if (me.soul <= 0) {
         s.status = "finished";
         s.winner = enemyRole;
         logMsg += " 💀 Душа " + me.name + " угасла! Победа достается " + enemy.name + "!";
+        s.logs.push(logMsg);
+        await set(ref(db, "rooms/" + currentRoomId), s);
+        return;
+    }
+
+    // Если событие требует выбора (Засада убийц или Мир теней) — открываем окно и ждем решения
+    if (ev.choiceType) {
+        me.pendingChoice = ev.choiceType;
         s.logs.push(logMsg);
         await set(ref(db, "rooms/" + currentRoomId), s);
         return;
