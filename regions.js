@@ -18,6 +18,6 @@ export const REGIONS = {
     agna: {
         name: "🎭 Агна",
         desc: "Королевство ядов и теней. В конце круга порождает Неугасаемую тьму.",
-        pool: ["secret_paths", "secret_paths", "statue", "scorpenid", "taraxacum_event"]
+        pool: ["secret_paths", "assassin_ambush", "assassin_ambush", "shadow_world", "scorpenid", "statue"]
     }
 };
