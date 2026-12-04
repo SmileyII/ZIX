@@ -5,14 +5,15 @@ export const ITEMS = {
     ballad: { name: "🎵 Баллада", buy: 15, sell: 7, rarity: 2 },
     aegis: { name: "🛡️ Щит Эгиды", buy: 14, sell: 7, rarity: 2 },
     swap_orb: { name: "🔮 Сфера Сдвига", buy: 20, sell: 10, rarity: 1 },
-    
-    // Новые предметы
-    scrolls: { name: "📜 Воспаряющие скрижи (+8 кл.)", buy: 22, sell: 11, rarity: 1 },
+    scrolls: { name: "📜 Воспаряющие скрижали (+8 кл.)", buy: 22, sell: 11, rarity: 1 },
     platinum_claw: { name: "🐾 Платиновый коготь", buy: 19, sell: 9, rarity: 2 },
     rage_poison: { name: "🧪 Яд Спеси (Бафф 2 хода)", buy: 16, sell: 8, rarity: 2 },
     otraza: { name: "🌺 Отраза (Анти-Глэсс)", buy: 14, sell: 7, rarity: 2 },
     agna_art: { name: "🎭 Искусство Агны (Редко)", buy: 25, sell: 12, rarity: 1 },
-    bottle_scent: { name: "🫧 Аромат в бутылке", buy: 15, sell: 7, rarity: 2 }
+    bottle_scent: { name: "🫧 Аромат в бутылке", buy: 15, sell: 7, rarity: 2 },
+    pickpocket: { name: "💰 Мошна карманника", buy: 17, sell: 8, rarity: 2 },
+    fire_flask: { name: "🔥 Склянка с пламенем", buy: 21, sell: 10, rarity: 1 },
+    sin_crown: { name: "👑 Корона греха (Проклятие)", buy: 8, sell: 0, rarity: 1 }
 };
 
 export function generateShopStock() {
@@ -38,6 +39,13 @@ export function applyItemEffect(itemKey, state, myRole) {
 
     if (itemKey === "potion") {
         me.soul = Math.min(100, me.soul + 15);
+        if (me.inv && me.inv.includes("sin_crown")) {
+            me.crownHealed = (me.crownHealed || 0) + 15;
+            if (me.crownHealed >= 30) {
+                me.inv.splice(me.inv.indexOf("sin_crown"), 1);
+                return "🍷 " + me.name + " исцеляется (+15 Души) и сбрасывает проклятую Корону греха!";
+            }
+        }
         return "🍷 " + me.name + " выпивает Экстракт Воли (+15 Души).";
     }
     if (itemKey === "blood_harp") {
@@ -95,6 +103,24 @@ export function applyItemEffect(itemKey, state, myRole) {
     if (itemKey === "bottle_scent") {
         enemy.scentDebuff = true;
         return "🫧 " + me.name + " распыляет Аромат в бутылке! Следующий шаг соперника искажен.";
+    }
+    if (itemKey === "fire_flask") {
+        enemy.burning = true;
+        return "🔥 " + me.name + " бросает Склянку с пламенем! Инвентарь соперника охвачен огнем!";
+    }
+    if (itemKey === "pickpocket") {
+        if (me.stealing) {
+            me.stealing = false;
+            return "💰 " + me.name + " прячет Мошну карманника и прекращает кражу.";
+        } else {
+            me.stealing = true;
+            me.inv.push("pickpocket");
+            return "💰 " + me.name + " запускает Мошну карманника! Фиалы соперника начали утекать...";
+        }
+    }
+    if (itemKey === "sin_crown") {
+        me.inv.push("sin_crown");
+        return "👑 Корона греха впилась в голову! Она не снимается, пока вы не исцелите +30 Души.";
     }
     if (itemKey === "aegis") {
         me.inv.push("aegis");
