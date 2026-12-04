@@ -676,13 +676,17 @@ document.getElementById("btn-roll").onclick = async () => {
     }
 
     const ev = EVENTS[evKey];
-    logMsg += ev.text;
-    me.fials += ev.fials;
-
     let soulDelta = ev.soul;
+    let eventText = ev.text;
+
     if (soulDelta < 0 && me.rageTurns && me.rageTurns > 0) {
         soulDelta = Math.ceil(soulDelta / 2);
+        eventText += " [🧪 Яд Спеси смягчил удар: " + soulDelta + " Души]";
     }
+
+    logMsg += eventText;
+    me.fials += ev.fials;
+
     if (soulDelta > 0 && me.inv && me.inv.includes("sin_crown")) {
         me.crownHealed = (me.crownHealed || 0) + soulDelta;
         if (me.crownHealed >= 30) {
@@ -695,8 +699,22 @@ document.getElementById("btn-roll").onclick = async () => {
     if (ev.blind) me.blinded = true;
     if (ev.extraSteps) {
         me.pos += ev.extraSteps * dir;
-        if (me.pos > s.size) me.pos = 1;
-        if (me.pos < 1) me.pos = s.size;
+        let extraEdge = false;
+        if (me.pos > s.size) {
+            me.pos = 1;
+            extraEdge = true;
+        } else if (me.pos < 1) {
+            me.pos = s.size;
+            extraEdge = true;
+        }
+        if (extraEdge) {
+            s.size = Math.max(15, s.size - 2);
+            s.shopStock = generateShopStock();
+            me.loopDone = true;
+            logMsg += " 🔥 Рывок сжег край измерения! Поле сжалось, прилавок обновлен. ";
+            if (hId === "crayd" || hName.includes("крэйд")) { me.soul += 5; me.fials += 5; }
+            if (enemy.pos > s.size) enemy.pos = s.size;
+        }
     }
     if (ev.slowTurns) me.slowTurns = ev.slowTurns;
     if (ev.giveItem) {
