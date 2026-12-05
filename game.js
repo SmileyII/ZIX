@@ -1,3 +1,4 @@
+import { initMenu } from "./menu.js";
 import { HEROES } from "./heroes.js";
 import { REGIONS } from "./regions.js";
 import { EVENTS, EVENT_CHOICES, applyEventChoice } from "./events.js";
@@ -28,6 +29,7 @@ function updateProfileUI() {
     document.getElementById("prof-fials").innerText = profile.totalFials;
 }
 updateProfileUI();
+initMenu(profile, saveProfile, updateProfileUI);
 
 if (window.Telegram && window.Telegram.WebApp) {
     const tg = window.Telegram.WebApp;
@@ -122,6 +124,16 @@ document.getElementById("btn-create").onclick = async () => {
     try {
         const roomCode = "ZIX-" + Math.floor(1000 + Math.random() * 9000);
         const h = HEROES[selectedHero];
+        if (!profile.playedHeroes) profile.playedHeroes = {};
+if (!profile.seenRegions) profile.seenRegions = {};
+profile.playedHeroes[selectedHero] = true;
+profile.seenRegions[selectedRegion] = true;
+saveProfile();
+        if (!profile.playedHeroes) profile.playedHeroes = {};
+if (!profile.seenRegions) profile.seenRegions = {};
+profile.playedHeroes[selectedHero] = true;
+profile.seenRegions[selectedRegion] = true;
+saveProfile();
         
         const initialData = {
             size: 60,
@@ -159,6 +171,11 @@ document.getElementById("btn-join").onclick = async () => {
     if (data.p2) return alert("Комната уже заполнена!");
 
     const h = HEROES[selectedHero];
+    if (!profile.playedHeroes) profile.playedHeroes = {};
+if (!profile.seenRegions) profile.seenRegions = {};
+profile.playedHeroes[selectedHero] = true;
+profile.seenRegions[selectedRegion] = true;
+saveProfile();
     const chosenReg = Math.random() < 0.5 ? data.p1.regionChoice : selectedRegion;
     const updatedLogs = [
         ...(data.logs || []),
@@ -555,6 +572,9 @@ if (s.status === "waiting") {
 }
 
 async function buyItem(stockIdx, itemKey) {
+    if (!profile.seenItems) profile.seenItems = {};
+profile.seenItems[itemKey] = true;
+saveProfile();
     if (!gameState || gameState.turn !== myRole || gameState.status !== "playing") return;
     const s = JSON.parse(JSON.stringify(gameState));
     const me = s[myRole];
@@ -776,6 +796,9 @@ document.getElementById("btn-roll").onclick = async () => {
     }
 
     const ev = EVENTS[evKey] || EVENTS.empty_waste;
+    if (!profile.seenEvents) profile.seenEvents = {};
+profile.seenEvents[evKey] = true;
+saveProfile();
     let soulDelta = ev.soul;
     let eventText = ev.text;
 
@@ -879,6 +902,9 @@ document.getElementById("btn-roll").onclick = async () => {
 };
 
 async function useItem(idx, itemKey) {
+    if (!profile.seenItems) profile.seenItems = {};
+profile.seenItems[itemKey] = true;
+saveProfile();
     if (!gameState || gameState.turn !== myRole || gameState.status !== "playing") return;
     const s = JSON.parse(JSON.stringify(gameState));
     const me = s[myRole];
