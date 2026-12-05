@@ -131,6 +131,30 @@
 </head>
 <body>
 
+<div id="main-menu-screen" class="screen active">
+        <div style="display: flex; flex-direction: column; gap: 10px; max-width: 360px; margin: 16px auto;">
+            <button id="btn-menu-play" style="font-size: 1.05rem; padding: 14px;">🌀 Войти в измерение Зикса</button>
+            <button id="btn-menu-codex" class="btn-secondary">📖 Кодекс Неверделла</button>
+            <button id="btn-menu-achievements" class="btn-secondary">🏆 Достижения</button>
+            <button id="btn-menu-story" class="btn-secondary">📜 История измерения</button>
+            <button id="btn-menu-settings" class="btn-secondary">⚙️ Настройки</button>
+            <button id="btn-menu-exit" class="btn-secondary" style="color: #fca5a5;">🚪 Выход</button>
+            <div id="zix-exit-whisper" style="text-align: center; font-size: 0.85rem; color: #ef4444; min-height: 20px; font-style: italic;"></div>
+        </div>
+    </div>
+
+    <!-- УНИВЕРСАЛЬНОЕ МОДАЛЬНОЕ ОКНО ДЛЯ РАЗДЕЛОВ МЕНЮ -->
+    <div id="menu-modal" style="display:none; position:fixed; top:0; left:0; width:100vw; height:100vh; background:rgba(10,8,15,0.92); z-index:10000; align-items:center; justify-content:center; padding:16px;">
+        <div style="background:#1a1822; border:2px solid #9b4dca; border-radius:12px; padding:20px; max-width:560px; width:100%; max-height:85vh; display:flex; flex-direction:column;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+                <h3 id="menu-modal-title" style="color:#d8b4fe;">Заголовок</h3>
+                <button id="btn-close-menu-modal" class="btn-secondary" style="padding:6px 12px;">✖</button>
+            </div>
+            <div id="menu-modal-tabs" class="tab-bar" style="display:none;"></div>
+            <div id="menu-modal-body" style="overflow-y:auto; font-size:0.85rem; line-height:1.45; color:#e6e1f0; padding-right:4px;"></div>
+        </div>
+    </div>
+    
 <div class="container">
     <canvas id="blind-canvas" style="display:none; position:fixed; top:0; left:0; width:100vw; height:100vh; z-index:9998; cursor:crosshair; touch-action:none;"></canvas>
     <div id="fire-overlay" style="display:none; position:fixed; top:0; left:0; width:100vw; height:100vh; pointer-events:none; z-index:9999;"></div>
